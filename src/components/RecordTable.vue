@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Field, Item } from '../core/types'
 defineProps<{ items: Item[]; fields: Field[]; editable: boolean }>()
-defineEmits<{ edit: [item: Item] }>()
+defineEmits<{ edit: [item: Item]; split: [item: Item] }>()
 </script>
 
 <template>
@@ -13,7 +13,7 @@ defineEmits<{ edit: [item: Item] }>()
     </tr></thead>
     <tbody><tr v-for="item in items" :key="item.id"><th scope="row">{{ item.name }}</th><td>{{ item.group }}</td>
       <td v-for="field in fields" :key="field.key">{{ item.values[field.key] }}</td><td>{{ item.note || '—' }}</td>
-      <td v-if="editable"><AppButton class="small-button" :aria-label="'编辑 ' + item.name" @click="$emit('edit', item)">编辑</AppButton></td>
+      <td v-if="editable"><div class="cell-actions"><AppButton class="small-button" :aria-label="'编辑 ' + item.name" @click="$emit('edit', item)">编辑</AppButton><AppButton class="small-button" :aria-label="'试拆 ' + item.name" @click="$emit('split', item)">试拆</AppButton></div></td>
     </tr></tbody>
   </table></div>
 </template>

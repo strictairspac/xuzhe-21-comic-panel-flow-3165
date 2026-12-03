@@ -1,12 +1,13 @@
 import { fields, seedRecords } from '../domain/records'
-import { controls } from '../domain/controls'
+import { controls, scenarios } from '../domain/controls'
 import { readState, writeState } from './storage'
 import { evaluate } from '../domain/analysis'
+import { introducedConflict, planSplit, revertSplit, splitOpId } from '../domain/split'
 import { validateFields } from './validation'
 import type { Item, Parameters, Role, Snapshot, State } from './types'
 
 export function createWorkspace() {
-  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator' }
+  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator', splits: [] }
   const observers = new Set<() => void>()
 
   function commit(next: State) {
@@ -37,6 +38,25 @@ export function createWorkspace() {
     remove(id: string) {
       if (current.role !== 'operator') return '当前身份仅可查看原始记录。'
       return commit({ ...current, items: current.items.filter(item => item.id !== id) })
+    },
+    confirmSplit(panelId: string, splitY: number) {
+      if (current.role !== 'operator') return '当前身份仅可查看原始记录。'
+      const id = splitOpId(panelId, Math.round(splitY))
+      if (current.splits.some(op => op.id === id)) return ''
+      const plan = planSplit(current.items, panelId, splitY)
+      if (typeof plan === 'string') return plan
+      const checks = [scenarios[0].values, scenarios[1].values]
+      const conflict = introducedConflict(current.items, plan.items, checks)
+      if (conflict) return conflict
+      return commit({ ...current, items: plan.items, splits: [plan.op, ...current.splits] })
+    },
+    undoSplit(opId: string) {
+      if (current.role !== 'operator') return '当前身份仅可查看原始记录。'
+      const op = current.splits.find(entry => entry.id === opId)
+      if (!op) return '这条拆分记录已经不存在。'
+      const items = revertSplit(current.items, op)
+      if (typeof items === 'string') return items
+      return commit({ ...current, items, splits: current.splits.filter(entry => entry.id !== opId) })
     },
     run(parameters: Parameters, scenario: string, selected: string[]) {
       if (current.role === 'reader') return '访客仅可查看已有结论。'
